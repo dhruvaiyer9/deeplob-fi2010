@@ -1,12 +1,12 @@
 # Predicting Stock Price Moves from the Limit Order Book, a DeepLOB Reproduction
 
-We reproduce DeepLOB (Zhang, Zohren & Roberts, IEEE Transactions on Signal Processing 2019), a CNN + LSTM that predicts whether a stock's mid-price will go up, stay flat or go down over the next few order book events, on the public FI-2010 benchmark. On the paper's raw inputs it learns slowly and lands below the paper, once prices are expressed relative to the current mid-price it beats the paper's numbers. We then test what drives its performance with a model comparison ladder, a 2 x 2 ablation, error analysis and permutation importance, and package it as a web app that replays held-out trading days.
-
-<!-- TODO (Sam): one screenshot of the app here, e.g. ![app](docs/figures/app_screenshot.png) -->
+We reproduce DeepLOB (Zhang, Zohren & Roberts, IEEE Transactions on Signal Processing 2019), a CNN + LSTM that predicts whether a stock's mid-price will go up, stay flat or go down over the next few order book events, on the public FI-2010 benchmark. On the paper's raw inputs it learns slowly and lands below the paper, once prices are expressed relative to the current mid-price it beats the paper's numbers, but the plain LSTM does just as well. We test what drives model performance with a comparison ladder, a 2 x 2 ablation, error analysis and permutation importance, and package it as a web app that replays held-out trading days.
 
 ## What it Does
 
-<!-- TODO (Sam): one paragraph, plain language. Suggested shape: what a limit order book is in one sentence, the question (up / flat / down over the next 10 events), what we built (reproduced DeepLOB on 5 Nasdaq Nordic stocks over 10 days, compared it to simpler models, found out what it relies on and where it fails), the headline number vs the paper, and the app. -->
+A limit order book is the live list of all the buy (bid) and sell (ask) orders waiting on a stock exchange, at each price level. This project asks whether you can predict if its mid-price (average of the best bid and the best ask) will go up, stay flat or go down over the next 10 order book events, from the last 100 snapshots of a stock's order book. We reproduce DeepLOB (Zhang, Zohren & Roberts, 2019), a deep learning model built for this task, on FI-2010, a public benchmark of 5 Nasdaq Nordic stocks over 10 trading days, and compare it with simpler models. We use prices expressed relative to the current mid-price as opposed to the paper's raw inputs. Our DeepLOB reaches 88.0% accuracy on the held-out test days, above the paper's 84.5%. But a plain LSTM does just as well, and a follow-up experiment shows that the paper's large advantage for DeepLOB over its baselines comes from training them on raw prices. We also analyse where the model fails, what inputs it relies on, and how fast it runs. We include a web app that replays the test days (order book shown on left figure) and shows the model's live predictions (right figure) next to what actually happened (middle graph, orange line - actual next ten events).
+
+![alt text](image.png)
 
 ## Quick Start
 
@@ -148,7 +148,7 @@ All models are fast enough to score every order book event. For one window at a 
 - Loss on raw logits, the authors' PyTorch notebook applies a softmax before `CrossEntropyLoss` (a double softmax), we removed it.
 - Windows never cross a stock boundary inside a file, and the last k training samples before the validation split are dropped (embargo).
 - Batch 128 and at most 50 epochs with early stopping (patience 8, never before epoch 12) to fit a T4, the paper used batch 32 and about 100 epochs.
-- The paper reports Adam with lr 0.01 and eps 1, but the authors' public code (TensorFlow and PyTorch notebooks) uses Adam with lr 0.0001 and default eps. We tested both, plus default Adam.
+- The paper reports Adam with lr 0.01 and eps 1, but the authors' public code uses Adam with lr 0.0001 and default eps. We tested both, plus default Adam.
 - Raw-input DeepLOB uses the authors' official-code optimizer settings (Adam, lr 0.0001), not the paper's (lr 0.01, eps 1). We picked these to stay close to the authors' setup, as we only tuned the optimizer on relative inputs, where the paper's listed setting reached the worst validation loss.
 - Raw-input LSTM and MLP (follow-up experiment) were trained for 15 epochs with Adam at lr 0.001, the same settings as their relative-input versions. The paper trained for about 100 epochs.
 - All models use Adam with weight decay 1e-5 and gradient clipping at 1.0. The learning rate is halved whenever validation loss fails to improve for 3 epochs (ReduceLROnPlateau in src/train.py). The lr values we quote are starting values. This differs from the paper which describes a fixed learning rate with no scheduler, weight decay or clipping.
@@ -162,4 +162,4 @@ On FI-2010 at horizon k = 10, DeepLOB's advantage depends on the inputs. On the 
 <!-- TODO: fill in honestly, e.g.
 - Dhruva, data pipeline and the relative-input preprocessing (src/data.py), all model architectures (src/models.py), training loop (src/train.py), ran training, hyperparameter tuning and ablations (notebook 01), first half of the technical walkthrough.
 - Sam, evaluation and analysis (src/evaluate.py, notebook 02), web app (src/app.py), README / SETUP / ATTRIBUTION, demo video, second half of the technical walkthrough, self-assessment.
--->
+--> Sam: Edited and ran evaluation (notebook 02), checked and fixed results files. Demoed web app. Designed and ran the follow-up raw-input LSTM and MLP experiment: updated src/evaluate.py, trained the models in notebook 01 and re-ran the evaluation. Analysed results and wrote README including Evaluation section.
