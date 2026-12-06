@@ -20,7 +20,7 @@ We used Claude (Anthropic) as a coding assistant. Every source file and notebook
 - Removing the double softmax present in the official PyTorch notebook.
 - Detecting where one stock ends and the next begins inside each FI-2010 file (by the mid-price jump) so 100-event windows never mix two stocks, the official code does not do this.
 - An embargo of k samples before the train/validation split, since labels average future prices.
-- The relative-input preprocessing (`make_relative` in `src/data.py`). In early tests a plain LSTM on the raw inputs sat at the majority class for every epoch, while the same LSTM on relative inputs reached about 85% validation accuracy within 3 epochs, so we kept the raw run as the faithful reproduction and used relative inputs for every other model.
+- The relative-input preprocessing (`make_relative` in `src/data.py`). In early tests a plain LSTM on the raw inputs sat at the majority class for every epoch, while the same LSTM on relative inputs reached about 85% validation accuracy within 3 epochs, so we kept the raw run as the faithful reproduction and used relative inputs for every other model. On the full T4 run the raw-input DeepLOB did learn, but slowly, it sat on 'always flat' for 4 epochs and finished at 80.9% test accuracy vs 88.0% with relative inputs.
 - Tuning three optimizer settings (the paper's, the official code's and default Adam) instead of assuming one.
 
 **What we checked, changed and debugged**

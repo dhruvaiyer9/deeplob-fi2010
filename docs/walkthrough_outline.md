@@ -14,7 +14,7 @@ What a limit order book is, the mid-price, the question (up / flat / down over t
 - Leakage guards, chronological split, windows never cross a stock boundary (`find_segments`, show the jump), embargo of k samples before the validation split.
 
 **1:20, the input problem and our fix (40 s)** (open `make_relative` in `src/data.py`)
-Raw prices look like 0.2680 and move by 0.0001 per tick on top of very different per-stock levels, so every model on raw inputs sat on 'always flat'. We express each price as its distance from the current mid-price in basis points and z-score volumes with train stats, no future information involved. Point to `docs/results/input_mode_comparison.md`.
+Raw prices look like 0.2680 and move by 0.0001 per tick on top of very different per-stock levels, so raw-input DeepLOB sat on 'always flat' for its first 4 epochs, learned slowly and finished about 7 points lower (80.9% vs 88.0% test accuracy). We express each price as its distance from the current mid-price in basis points and z-score volumes with train stats, no future information involved. Point to `docs/results/input_mode_comparison.md`.
 
 **2:00, baselines (20 s)** (open `src/train.py` `fit_majority`, `fit_logistic`, `src/models.py` `MLP`)
 The ladder, each rung adds one ingredient. MLP has about 1M parameters vs DeepLOB's 144k.

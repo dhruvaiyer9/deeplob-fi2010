@@ -114,7 +114,7 @@ def volume_stats(lob_train):
 
 def make_relative(x, vol_mean, vol_std):
     # our preprocessing, x is (..., rows, 40)
-    # raw prices ~0.2680, tick ~0.0001, stocks at v diff levels -> models never learned (stuck on flat)
+    # raw prices ~0.2680, tick ~0.0001, stocks at v diff levels -> learning is slow, stuck on flat at first, ends lower
     # fix: each price = distance from current mid in bps / 10, volumes z-scored w train stats
     # current mid = last row of window, so no future info
     x = x.clone()

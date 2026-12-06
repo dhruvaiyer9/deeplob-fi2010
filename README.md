@@ -1,6 +1,6 @@
 # Predicting Stock Price Moves from the Limit Order Book, a DeepLOB Reproduction
 
-We reproduce DeepLOB (Zhang, Zohren & Roberts, IEEE Transactions on Signal Processing 2019), a CNN + LSTM that predicts whether a stock's mid-price will go up, stay flat or go down over the next few order book events, on the public FI-2010 benchmark. We find that the model only learns once prices are expressed relative to the current mid-price, then test what drives its performance with a model comparison ladder, a 2 x 2 ablation, error analysis and permutation importance, and package it as a web app that replays held-out trading days.
+We reproduce DeepLOB (Zhang, Zohren & Roberts, IEEE Transactions on Signal Processing 2019), a CNN + LSTM that predicts whether a stock's mid-price will go up, stay flat or go down over the next few order book events, on the public FI-2010 benchmark. On the paper's raw inputs it learns slowly and lands below the paper, once prices are expressed relative to the current mid-price it beats the paper's numbers. We then test what drives its performance with a model comparison ladder, a 2 x 2 ablation, error analysis and permutation importance, and package it as a web app that replays held-out trading days.
 
 <!-- TODO (Sam): one screenshot of the app here, e.g. ![app](docs/figures/app_screenshot.png) -->
 
@@ -33,7 +33,7 @@ All numbers are on the held-out test days 8-10 (Setup 2), horizon k = 10. Tables
 
 ### Raw vs relative inputs (our preprocessing)
 
-<!-- TODO: paste docs/results/input_mode_comparison.md + docs/figures/input_mode_comparison.png. Explain in 2 sentences, raw FI-2010 prices are a tiny wiggle (about 0.0001 per tick) on a large per-stock level, so the networks sat on 'always flat', expressing each price as its distance from the current mid-price in basis points (and z-scoring volumes with train stats) exposes the moves, see make_relative() in src/data.py -->
+<!-- TODO: paste docs/results/input_mode_comparison.md + docs/figures/input_mode_comparison.png. Explain in 2 sentences, raw FI-2010 prices are a tiny wiggle (about 0.0001 per tick) on a large per-stock level, so DeepLOB sat on 'always flat' for its first 4 epochs and finished about 7 points below our version, expressing each price as its distance from the current mid-price in basis points (and z-scoring volumes with train stats) exposes the moves, see make_relative() in src/data.py -->
 
 ### Comparison ladder
 
