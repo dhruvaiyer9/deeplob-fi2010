@@ -14,7 +14,7 @@ PyTorch (models, training, mixed precision), scikit-learn (logistic regression b
 
 We used Claude (Anthropic) as a coding assistant. Every source file and notebook carries a header saying so.
 
-**What was generated.** Claude drafted the first version of every file in `src/`, `data/download_fi2010.py`, both notebooks (through `notebooks/make_notebooks.py`) and the first drafts of this file, `SETUP.md` and the README skeleton. Before any code was written we worked through the design with it piece by piece, the data format and labels, the leakage guards, the baseline ladder, the DeepLOB architecture and shapes, the training setup and the evaluation plan, so we understood and agreed on each choice first.
+**What was generated.** Claude drafted the first version of every file in `src/`, `data/download_fi2010.py`, both notebooks and the first drafts of this file, `SETUP.md` and the README skeleton. Before any code was written we worked through the design with it piece by piece, the data format and labels, the leakage guards, the baseline ladder, the DeepLOB architecture and shapes, the training setup and the evaluation plan, so we understood and agreed on each choice first.
 
 **Design decisions that came out of that process**
 - Removing the double softmax present in the official PyTorch notebook.
