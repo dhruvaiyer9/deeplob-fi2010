@@ -97,7 +97,7 @@ The model almost never confuses the two directions: only 1.4% of true "up" windo
 | label just changed | 27.00 | 73.66 | 73.93 |
 | all | 100.00 | 87.96 | 80.46 |
 
-FI-2010 labels are smoothed over the next k events, so neighbouring labels usually agree. The model is right 93.3% of the time when the label is the same as one event earlier, but only 73.7% of the time at the events where it has just changed. These events where the label changed occured 27% of the time. Overall, the hard part for the model is turning points. This however is exactly when a trading signal would be most valuable.
+FI-2010 labels are smoothed over the next k events, so neighbouring labels usually agree. The model is right 93.3% of the time when the label is the same as one event earlier, but only 73.7% of the time at the events where it has just changed. These events where the label changed occurred 27% of the time. Overall, the hard part for the model is turning points. This however is exactly when a trading signal would be most valuable.
 
 | confidence bucket | mean confidence | accuracy | n |
 |---|---|---|---|
@@ -126,7 +126,7 @@ To see which inputs the model actually uses, we ran permutation importance on 20
 | Plain LSTM | 0.003 | 0.31 |
 | MLP | 0.001 | 0.13 |
 
-All models are fast enough to score every order book event. For one window at a time, as would be done in live use, the plain LSTM is about 30 times faster than DeepLOB at the same accuracy. This suggests that deploying this model over DeepLOB would be advantageous.
+All models are fast enough to score every order book event. For one window at a time, as would be done in live use, the plain LSTM is about 30 times faster than DeepLOB at the same accuracy. This suggests that deploying the plain LSTM over DeepLOB would be advantageous.
 
 ### Deviations from the paper
 
