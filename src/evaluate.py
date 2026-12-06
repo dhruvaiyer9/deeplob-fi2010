@@ -1,29 +1,12 @@
 # AI attribution: drafted with Claude (Anthropic) as a coding assistant, then reviewed, modified, and tested by Dhruva and Sam
-"""
-evaluate.py, everything that turns saved models into tables and figures
-
-    get_predictions          -> test-set probabilities for every model (cached to disk)
-    compute_metrics          -> accuracy + weighted and macro precision / recall / F1
-    comparison_table         -> the ladder, majority -> logistic -> MLP -> LSTM -> DeepLOB
-    reproduction_table       -> our DeepLOB (raw and relative inputs) next to the papers Table II
-    input_mode_table         -> the same model on raw vs relative inputs, the evidence for our preprocessing
-    ablation_table           -> the 2x2 inception x LSTM grid
-    persistence_analysis     -> accuracy when the label just changed vs stayed the same
-    confidence_analysis      -> is the model right more often when its more confident
-    horizon_transfer         -> the k=10 model scored against k=20 / 50 / 100 labels (OOD test)
-    permutation_importance   -> which parts of the order book the model actually relies on
-    inference_timing         -> ms per window on the current device
-    plot_*                   -> the figures for the README and the videos
-
-every table is written as csv + markdown into docs/results, every figure as png into docs/figures
-"""
+# evaluate, saved models -> tables (docs/results, csv + md) and figures (docs/figures, png)
 
 import json
 import pickle
 import time
 
 import matplotlib
-matplotlib.use("Agg")                      # draw to files, works on Colab and on headless machines
+matplotlib.use("Agg")       # draw to files, works on colab
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -34,12 +17,14 @@ from src import config
 from src.models import input_mode_of
 from src.train import get_device, load_trained, predict
 
-# colors, one blue for single-series charts, orange as the second series, a blue ramp for heatmaps
-BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#9c9c9c"
+# colors, blue = main, orange = 2nd series
+BLUE = "#257de0"
+ORANGE = "#f47230"
+GRAY = "#9c9c9c"
 plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
                      "grid.alpha": 0.25, "font.size": 10, "figure.dpi": 130})
 
-# display names used in every table and figure, '_rel' = trained on our relative inputs
+# names for tables + plots, '_rel' = relative inputs
 NICE = {
     "majority": "Majority class",
     "logistic": "Logistic regression, raw inputs",
@@ -56,23 +41,35 @@ LADDER = ["majority", "logistic_rel", "mlp_rel", "lstm_rel", "deeplob_rel"]
 ABLATION = ["deeplob_rel", "deeplob_no_inception_rel", "deeplob_no_lstm_rel", "deeplob_cnn_only_rel"]
 INPUT_PAIRS = [("logistic", "logistic_rel"), ("deeplob", "deeplob_rel")]
 ALL_MODELS = ["majority", "logistic", "deeplob"] + LADDER[1:] + ABLATION[1:]
-BEST = "deeplob_rel"      # the model used for error analysis, interpretability and the app
+BEST = "deeplob_rel"    # used for error analysis, interpretability, app
 
 
-# ---------------------------------------------------------------------------
-# saving helpers
-# ---------------------------------------------------------------------------
+def nice(n):
+    # display name, falls back to the raw name
+    if n in NICE:
+        return NICE[n]
+    return n
+
+
+# saving
 
 def save_table(df, name, floatfmt="{:.2f}"):
-    """write a dataframe as csv (for code) and as a markdown table (to paste in the README)"""
+    # csv for code + markdown table for the readme
     config.make_dirs()
     df.to_csv(config.RESULTS_DIR / f"{name}.csv")
-    cols = [df.index.name or ""] + list(df.columns)
-    lines = ["| " + " | ".join(map(str, cols)) + " |", "|" + "---|" * len(cols)]
+    index_name = df.index.name if df.index.name else ""
+    cols = [index_name] + list(df.columns)
+    lines = ["| " + " | ".join(str(c) for c in cols) + " |", "|" + "---|" * len(cols)]
     for idx, row in df.iterrows():
-        cells = [floatfmt.format(v) if isinstance(v, (float, np.floating)) and not pd.isna(v)
-                 else ("-" if pd.isna(v) else str(v)) for v in row]
-        lines.append("| " + " | ".join([str(idx)] + cells) + " |")
+        cells = [str(idx)]
+        for v in row:
+            if pd.isna(v):
+                cells.append("-")
+            elif isinstance(v, (float, np.floating)):
+                cells.append(floatfmt.format(v))
+            else:
+                cells.append(str(v))
+        lines.append("| " + " | ".join(cells) + " |")
     (config.RESULTS_DIR / f"{name}.md").write_text("\n".join(lines) + "\n")
     return df
 
@@ -84,33 +81,31 @@ def save_fig(fig, name):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------------------
 # predictions
-# ---------------------------------------------------------------------------
 
 def baseline_probs(name, test_ds):
-    """probabilities for the non-neural baselines, majority is a one-hot on its class"""
+    # probs for majority (one hot) + logistic
     if name == "majority":
-        cls = json.load(open(config.MODELS_DIR / "majority.json"))["class"]
+        with open(config.MODELS_DIR / "majority.json") as f:
+            cls = json.load(f)["class"]
         p = np.zeros((len(test_ds), 3), dtype=np.float32)
         p[:, cls] = 1.0
         return p
     if name.startswith("logistic"):
-        d = pickle.load(open(config.MODELS_DIR / f"{name}.pkl", "rb"))
+        with open(config.MODELS_DIR / f"{name}.pkl", "rb") as f:
+            d = pickle.load(f)
         X = (test_ds.current_snapshots() - d["mean"]) / d["std"]
         return d["clf"].predict_proba(X).astype(np.float32)
     raise ValueError(name)
 
 
 def get_predictions(names, test_sets, device=None, cache_name="test_predictions"):
-    """
-    test probabilities for every model in names, test_sets maps input mode -> test dataset
-    ({'raw': ..., 'relative': ...}), each model gets the inputs it was trained on,
-    results are cached so rerunning the notebook doesnt redo the forward passes,
-    models that arent trained yet are skipped
-    """
+    # test probs for every model, test_sets = {'raw': ds, 'relative': ds}
+    # each model gets the inputs it trained on, cached so reruns are instant, untrained models skipped
     cache = config.RESULTS_DIR / f"{cache_name}.npz"
-    preds = dict(np.load(cache)) if cache.exists() else {}
+    preds = {}
+    if cache.exists():
+        preds = dict(np.load(cache))
     for n in names:
         ds = test_sets[input_mode_of(n)]
         if n in preds and len(preds[n]) == len(ds):
@@ -127,60 +122,70 @@ def get_predictions(names, test_sets, device=None, cache_name="test_predictions"
     return preds
 
 
-# ---------------------------------------------------------------------------
 # metrics
-# ---------------------------------------------------------------------------
 
 def compute_metrics(y, pred):
-    """
-    accuracy plus precision / recall / F1 averaged two ways, all in %
-        weighted -> each class weighted by how often it appears, the paper uses this
-                    (their recall always equals their accuracy, which only happens with weighted)
-        macro    -> every class counts equally, the honest view of the rare up / down classes
-    """
+    # acc + precision / recall / f1, 2 ways, all in %
+    # weighted = classes weighted by count, what the paper uses (their recall = acc gives it away)
+    # macro = every class equal, honest view of rare up / down
     out = {"accuracy": 100 * accuracy_score(y, pred)}
     for avg in ["weighted", "macro"]:
         p, r, f, _ = precision_recall_fscore_support(y, pred, average=avg, zero_division=0)
-        out.update({f"precision_{avg}": 100 * p, f"recall_{avg}": 100 * r, f"f1_{avg}": 100 * f})
+        out[f"precision_{avg}"] = 100 * p
+        out[f"recall_{avg}"] = 100 * r
+        out[f"f1_{avg}"] = 100 * f
     return out
 
 
 def metrics_table(preds, y, names):
-    rows = {NICE.get(n, n): compute_metrics(y, preds[n].argmax(1)) for n in names if n in preds}
+    rows = {}
+    for n in names:
+        if n in preds:
+            rows[nice(n)] = compute_metrics(y, preds[n].argmax(1))
     df = pd.DataFrame(rows).T
     df.index.name = "model"
     return df
 
 
 def comparison_table(preds, y):
-    """the ladder, each rung adds one ingredient"""
+    # ladder, each rung adds 1 thing
     return save_table(metrics_table(preds, y, LADDER), "comparison_ladder")
 
 
 def ablation_table(preds, y):
-    """the 2x2 grid, which part of DeepLOB carries the gain"""
+    # 2x2 grid, which part of deeplob matters
     df = metrics_table(preds, y, ABLATION)
-    flags = {NICE["deeplob_rel"]: ("yes", "yes"), NICE["deeplob_no_inception_rel"]: ("no", "yes"),
-             NICE["deeplob_no_lstm_rel"]: ("yes", "no"), NICE["deeplob_cnn_only_rel"]: ("no", "no")}
-    df.insert(0, "inception", [flags[i][0] for i in df.index])
-    df.insert(1, "LSTM", [flags[i][1] for i in df.index])
+    flags = {
+        NICE["deeplob_rel"]: ("yes", "yes"),
+        NICE["deeplob_no_inception_rel"]: ("no", "yes"),
+        NICE["deeplob_no_lstm_rel"]: ("yes", "no"),
+        NICE["deeplob_cnn_only_rel"]: ("no", "no"),
+    }
+    inc_col = []
+    lstm_col = []
+    for i in df.index:
+        inc_col.append(flags[i][0])
+        lstm_col.append(flags[i][1])
+    df.insert(0, "inception", inc_col)
+    df.insert(1, "LSTM", lstm_col)
     return save_table(df[["inception", "LSTM", "accuracy", "f1_weighted", "f1_macro"]], "ablation")
 
 
 def reproduction_table(preds, y, k=10, rows=None):
-    """
-    our numbers next to Table II of the paper, same weighted averaging they used,
-    rows is a list of (paper row name, our model name, label for our row)
-    """
-    rows = rows or [("DeepLOB", "deeplob", "DeepLOB (ours, raw inputs as in the paper)"),
-                    ("DeepLOB", "deeplob_rel", "DeepLOB (ours, relative inputs)"),
-                    ("LSTM", "lstm_rel", "LSTM (ours, relative inputs)"),
-                    ("MLP", "mlp_rel", "MLP (ours, relative inputs)")]
+    # ours next to paper table 2, weighted avg like they did
+    # rows = list of (paper row, our model, label for our row)
+    if rows is None:
+        rows = [("DeepLOB", "deeplob", "DeepLOB (ours, raw inputs as in the paper)"),
+                ("DeepLOB", "deeplob_rel", "DeepLOB (ours, relative inputs)"),
+                ("LSTM", "lstm_rel", "LSTM (ours, relative inputs)"),
+                ("MLP", "mlp_rel", "MLP (ours, relative inputs)")]
     out = {}
     for paper_name, ours, label in rows:
         paper = config.PAPER_RESULTS[k].get(paper_name)
-        if paper is not None and f"{paper_name} (paper)" not in out:
-            out[f"{paper_name} (paper)"] = {m: paper[m] for m in ["accuracy", "precision", "recall", "f1"]}
+        paper_row = f"{paper_name} (paper)"
+        if paper is not None and paper_row not in out:
+            out[paper_row] = {"accuracy": paper["accuracy"], "precision": paper["precision"],
+                              "recall": paper["recall"], "f1": paper["f1"]}
         if ours in preds:
             m = compute_metrics(y, preds[ours].argmax(1))
             out[label] = {"accuracy": m["accuracy"], "precision": m["precision_weighted"],
@@ -191,13 +196,16 @@ def reproduction_table(preds, y, k=10, rows=None):
 
 
 def input_mode_table(preds, y):
-    """same model, raw FI-2010 inputs vs our relative inputs, this is the evidence for the preprocessing"""
+    # same model, raw vs relative inputs = evidence for our preprocessing
     out = {}
     for raw, rel in INPUT_PAIRS:
+        if raw == "deeplob":
+            model = "DeepLOB"
+        else:
+            model = "Logistic regression"
         for n, mode in [(raw, "raw"), (rel, "relative")]:
             if n in preds:
                 m = compute_metrics(y, preds[n].argmax(1))
-                model = "DeepLOB" if raw == "deeplob" else "Logistic regression"
                 out[f"{model}, {mode}"] = {"accuracy": m["accuracy"], "f1_weighted": m["f1_weighted"],
                                            "f1_macro": m["f1_macro"]}
     df = pd.DataFrame(out).T
@@ -205,20 +213,21 @@ def input_mode_table(preds, y):
     return save_table(df, "input_mode_comparison")
 
 
-# ---------------------------------------------------------------------------
 # error analysis
-# ---------------------------------------------------------------------------
 
 def persistence_analysis(probs, test_ds):
-    """
-    FI-2010 labels are smoothed so neighbouring labels are usually the same, this splits the
-    test set into windows whose label is the same as one row earlier vs windows where it just changed,
-    if accuracy is far higher on 'same' the model is mostly riding persistence and turning points are hard
-    """
-    y, y_prev, pred = test_ds.targets(), test_ds.previous_targets(), probs.argmax(1)
+    # labels are smoothed so neighbours are usually the same
+    # split test into 'label same as previous' vs 'label just changed'
+    # big gap = model mostly rides persistence, turning points are hard
+    y = test_ds.targets()
+    y_prev = test_ds.previous_targets()
+    pred = probs.argmax(1)
     changed = y != y_prev
+    subsets = [("label same as previous", ~changed),
+               ("label just changed", changed),
+               ("all", np.ones_like(changed))]
     rows = {}
-    for name, mask in [("label same as previous", ~changed), ("label just changed", changed), ("all", np.ones_like(changed))]:
+    for name, mask in subsets:
         m = compute_metrics(y[mask], pred[mask])
         rows[name] = {"share of test set (%)": 100 * mask.mean(), "accuracy": m["accuracy"], "f1_macro": m["f1_macro"]}
     df = pd.DataFrame(rows).T
@@ -227,21 +236,26 @@ def persistence_analysis(probs, test_ds):
 
 
 def confidence_analysis(probs, y, n_bins=5):
-    """bucket predictions by the models max probability, accuracy should rise with confidence"""
-    conf, pred = probs.max(1), probs.argmax(1)
-    edges = np.quantile(conf, np.linspace(0, 1, n_bins + 1))      # equal-count buckets
+    # bucket by max prob, acc should go up w confidence
+    conf = probs.max(1)
+    pred = probs.argmax(1)
+    edges = np.quantile(conf, np.linspace(0, 1, n_bins + 1))     # equal count buckets
     edges[-1] += 1e-9
     rows = {}
-    for lo, hi in zip(edges[:-1], edges[1:]):
+    for b in range(n_bins):
+        lo = edges[b]
+        hi = edges[b + 1]
         m = (conf >= lo) & (conf < hi)
-        rows[f"{lo:.2f}-{hi:.2f}"] = {"mean confidence": 100 * conf[m].mean(), "accuracy": 100 * (pred[m] == y[m]).mean(), "n": int(m.sum())}
+        rows[f"{lo:.2f}-{hi:.2f}"] = {"mean confidence": 100 * conf[m].mean(),
+                                      "accuracy": 100 * (pred[m] == y[m]).mean(),
+                                      "n": int(m.sum())}
     df = pd.DataFrame(rows).T
     df.index.name = "confidence bucket"
     return save_table(df, "error_confidence")
 
 
 def horizon_transfer(probs, test_ds):
-    """out-of-distribution test, a model trained only on k=10 labels scored against longer horizons"""
+    # ood test, k=10 model scored on longer horizon labels
     pred = probs.argmax(1)
     rows = {}
     for k in [10, 20, 50, 100]:
@@ -253,41 +267,45 @@ def horizon_transfer(probs, test_ds):
     return save_table(df, "ood_horizon_transfer")
 
 
-# ---------------------------------------------------------------------------
-# interpretability, permutation importance
-# ---------------------------------------------------------------------------
+# permutation importance
+
+def cols_for(levels, offsets):
+    # column indices, per level i: 4i = ask p, 4i+1 = ask v, 4i+2 = bid p, 4i+3 = bid v
+    cols = []
+    for i in levels:
+        for o in offsets:
+            cols.append(4 * i + o)
+    return cols
+
 
 def feature_groups():
-    """
-    column groups to shuffle, FI-2010 column order per level i (0-based) is
-    4i = ask price, 4i+1 = ask volume, 4i+2 = bid price, 4i+3 = bid volume
-    """
-    lv = lambda levels, offsets: [4 * i + o for i in levels for o in offsets]
+    # column groups to shuffle
     return {
-        "all ask prices": lv(range(10), [0]),
-        "all ask volumes": lv(range(10), [1]),
-        "all bid prices": lv(range(10), [2]),
-        "all bid volumes": lv(range(10), [3]),
-        "level 1 (top of book)": lv([0], [0, 1, 2, 3]),
-        "levels 2-5": lv(range(1, 5), [0, 1, 2, 3]),
-        "levels 6-10 (deep book)": lv(range(5, 10), [0, 1, 2, 3]),
-        "all prices": lv(range(10), [0, 2]),
-        "all volumes": lv(range(10), [1, 3]),
+        "all ask prices": cols_for(range(10), [0]),
+        "all ask volumes": cols_for(range(10), [1]),
+        "all bid prices": cols_for(range(10), [2]),
+        "all bid volumes": cols_for(range(10), [3]),
+        "level 1 (top of book)": cols_for([0], [0, 1, 2, 3]),
+        "levels 2-5": cols_for(range(1, 5), [0, 1, 2, 3]),
+        "levels 6-10 (deep book)": cols_for(range(5, 10), [0, 1, 2, 3]),
+        "all prices": cols_for(range(10), [0, 2]),
+        "all volumes": cols_for(range(10), [1, 3]),
     }
 
 
 @torch.no_grad()
 def permutation_importance(model, test_ds, n_samples=20000, batch_size=512, seed=0, device=None):
-    """
-    for each column group, swap those columns between random windows (so they no longer match
-    the rest of their own window) and measure how much F1 falls, a big drop means the model needs them,
-    the swap keeps each columns overall distribution, it only breaks its link to the label
-    """
-    device = device or get_device()
+    # for each col group, swap those cols between random windows, see how much f1 drops
+    # big drop = model needs them, swap keeps the overall distribution, just breaks the link to the label
+    if device is None:
+        device = get_device()
     model.eval().to(device)
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(test_ds), size=min(n_samples, len(test_ds)), replace=False)
-    X = torch.stack([test_ds[i][0] for i in idx])          # (n, 1, 100, 40) kept on CPU
+    windows = []
+    for i in idx:
+        windows.append(test_ds[i][0])
+    X = torch.stack(windows)                   # (n, 1, 100, 40), stays on cpu
     y = test_ds.targets()[idx]
 
     def score(Xb):
@@ -299,11 +317,11 @@ def permutation_importance(model, test_ds, n_samples=20000, batch_size=512, seed
         return m["f1_weighted"], m["f1_macro"]
 
     base_w, base_m = score(X)
-    rows = {}
     perm = torch.from_numpy(rng.permutation(len(X)))
+    rows = {}
     for name, cols in feature_groups().items():
         Xp = X.clone()
-        Xp[:, :, :, cols] = X[perm][:, :, :, cols]          # other windows values in these columns
+        Xp[:, :, :, cols] = X[perm][:, :, :, cols]      # other windows values in these cols
         w, m = score(Xp)
         rows[name] = {"drop in weighted F1": base_w - w, "drop in macro F1": base_m - m}
     df = pd.DataFrame(rows).T.sort_values("drop in macro F1", ascending=False)
@@ -311,66 +329,74 @@ def permutation_importance(model, test_ds, n_samples=20000, batch_size=512, seed
     return save_table(df, "permutation_importance")
 
 
-# ---------------------------------------------------------------------------
 # speed
-# ---------------------------------------------------------------------------
 
 @torch.no_grad()
 def inference_timing(names, test_ds, device=None, batch_size=512, n_batches=20):
-    """ms per window when batching, and latency for a single window (what a live system would see)"""
-    device = device or get_device()
-    rows = {}
-    xb = torch.stack([test_ds[i][0] for i in range(batch_size)]).to(device)
+    # ms per window batched + latency for 1 window (what a live system sees)
+    if device is None:
+        device = get_device()
+    windows = []
+    for i in range(batch_size):
+        windows.append(test_ds[i][0])
+    xb = torch.stack(windows).to(device)
     x1 = xb[:1]
+    rows = {}
     for n in names:
         try:
             model = load_trained(n, device)
         except FileNotFoundError:
             continue
+        # warm up, first calls are slow
         for _ in range(3):
-            model(xb)                                   # warm-up, first calls are always slow
+            model(xb)
         if device.type == "cuda":
             torch.cuda.synchronize()
+        # batched
         t = time.perf_counter()
         for _ in range(n_batches):
             model(xb)
         if device.type == "cuda":
             torch.cuda.synchronize()
         per_window = (time.perf_counter() - t) / (n_batches * batch_size) * 1000
+        # single window
         t = time.perf_counter()
         for _ in range(50):
             model(x1)
         if device.type == "cuda":
             torch.cuda.synchronize()
         single = (time.perf_counter() - t) / 50 * 1000
-        rows[NICE.get(n, n)] = {"ms per window (batched)": per_window, "ms single window": single,
-                                "windows per second": 1000 / per_window}
+        rows[nice(n)] = {"ms per window (batched)": per_window, "ms single window": single,
+                         "windows per second": 1000 / per_window}
     df = pd.DataFrame(rows).T
     df.index.name = f"model ({device.type})"
     return save_table(df, "inference_timing", floatfmt="{:.3f}")
 
 
-# ---------------------------------------------------------------------------
 # figures
-# ---------------------------------------------------------------------------
 
 def plot_training_curves(names):
-    """train vs val loss per epoch for each neural model, one small panel each"""
+    # train vs val loss per epoch, 1 panel per model
     hist = {}
     for n in names:
         p = config.RESULTS_DIR / "histories" / f"{n}.json"
         if p.exists():
-            hist[n] = json.load(open(p))
-    if not hist:
+            with open(p) as f:
+                hist[n] = json.load(f)
+    if len(hist) == 0:
         return
     fig, axes = plt.subplots(1, len(hist), figsize=(3.6 * len(hist), 3), squeeze=False)
-    for ax, (n, h) in zip(axes[0], hist.items()):
+    names_found = list(hist.keys())
+    for j in range(len(names_found)):
+        n = names_found[j]
+        h = hist[n]
+        ax = axes[0][j]
         ep = np.arange(1, len(h["train_loss"]) + 1)
         ax.plot(ep, h["train_loss"], color=BLUE, lw=2, label="train")
         ax.plot(ep, h["val_loss"], color=ORANGE, lw=2, label="validation")
-        best = int(np.argmin(h["val_loss"]))
+        best = int(np.argmin(h["val_loss"]))       # mark best epoch
         ax.scatter([best + 1], [h["val_loss"][best]], s=50, color=ORANGE, edgecolor="white", zorder=3)
-        ax.set_title(NICE.get(n, n), fontsize=9)
+        ax.set_title(nice(n), fontsize=9)
         ax.set_xlabel("epoch")
     axes[0][0].set_ylabel("cross-entropy loss")
     axes[0][0].legend(frameon=False)
@@ -378,12 +404,12 @@ def plot_training_curves(names):
 
 
 def plot_ladder(df, metric="f1_macro", name="comparison_ladder"):
-    """horizontal bars, one per model, value written at the end of each bar"""
+    # horizontal bars, value at the end of each
     fig, ax = plt.subplots(figsize=(6.5, 0.45 * len(df) + 1))
     vals = df[metric].values
     ax.barh(range(len(df)), vals, color=BLUE, height=0.6)
-    for i, v in enumerate(vals):
-        ax.text(v + 0.8, i, f"{v:.1f}", va="center", fontsize=9)
+    for i in range(len(vals)):
+        ax.text(vals[i] + 0.8, i, f"{vals[i]:.1f}", va="center", fontsize=9)
     ax.set_yticks(range(len(df)), df.index)
     ax.invert_yaxis()
     ax.set_xlim(0, max(100, vals.max() + 8))
@@ -393,14 +419,17 @@ def plot_ladder(df, metric="f1_macro", name="comparison_ladder"):
 
 
 def plot_confusion(probs, y, name="confusion_deeplob"):
-    """row-normalized confusion matrix, each row shows where the true class ended up"""
+    # row normalized, each row = where that true class ended up
     cm = confusion_matrix(y, probs.argmax(1), labels=[0, 1, 2], normalize="true") * 100
     fig, ax = plt.subplots(figsize=(4.2, 3.6))
     im = ax.imshow(cm, cmap="Blues", vmin=0, vmax=100)
     for i in range(3):
         for j in range(3):
-            ax.text(j, i, f"{cm[i, j]:.1f}%", ha="center", va="center",
-                    color="white" if cm[i, j] > 55 else "black", fontsize=10)
+            if cm[i, j] > 55:
+                color = "white"
+            else:
+                color = "black"
+            ax.text(j, i, f"{cm[i, j]:.1f}%", ha="center", va="center", color=color, fontsize=10)
     ax.set_xticks(range(3), config.CLASS_NAMES)
     ax.set_yticks(range(3), config.CLASS_NAMES)
     ax.set_xlabel("predicted")
@@ -412,10 +441,11 @@ def plot_confusion(probs, y, name="confusion_deeplob"):
 
 def plot_permutation(df, name="permutation_importance"):
     col = "drop in macro F1"
+    vals = df[col].values
     fig, ax = plt.subplots(figsize=(6.5, 0.4 * len(df) + 1))
-    ax.barh(range(len(df)), df[col].values, color=BLUE, height=0.6)
-    for i, v in enumerate(df[col].values):
-        ax.text(v + 0.2, i, f"{v:.1f}", va="center", fontsize=9)
+    ax.barh(range(len(df)), vals, color=BLUE, height=0.6)
+    for i in range(len(vals)):
+        ax.text(vals[i] + 0.2, i, f"{vals[i]:.1f}", va="center", fontsize=9)
     ax.set_yticks(range(len(df)), df.index)
     ax.invert_yaxis()
     ax.set_xlabel("drop in macro F1 when shuffled (points)")
@@ -425,10 +455,12 @@ def plot_permutation(df, name="permutation_importance"):
 
 def plot_persistence(df, name="error_persistence"):
     sub = df.drop(index="all")
+    acc = sub["accuracy"].values
+    share = sub["share of test set (%)"].values
     fig, ax = plt.subplots(figsize=(5, 2.6))
-    ax.barh(range(len(sub)), sub["accuracy"].values, color=BLUE, height=0.55)
-    for i, (v, s) in enumerate(zip(sub["accuracy"].values, sub["share of test set (%)"].values)):
-        ax.text(v + 1, i, f"{v:.1f}%  ({s:.0f}% of windows)", va="center", fontsize=9)
+    ax.barh(range(len(sub)), acc, color=BLUE, height=0.55)
+    for i in range(len(acc)):
+        ax.text(acc[i] + 1, i, f"{acc[i]:.1f}%  ({share[i]:.0f}% of windows)", va="center", fontsize=9)
     ax.set_yticks(range(len(sub)), sub.index)
     ax.invert_yaxis()
     ax.set_xlim(0, 115)
@@ -441,7 +473,7 @@ def plot_confidence(df, name="error_confidence"):
     fig, ax = plt.subplots(figsize=(5, 3))
     ax.plot(df["mean confidence"], df["accuracy"], color=BLUE, lw=2, marker="o", ms=8)
     lo = min(df["mean confidence"].min(), df["accuracy"].min()) - 5
-    ax.plot([lo, 100], [lo, 100], color=GRAY, lw=1, ls="--", label="perfect calibration")
+    ax.plot([lo, 100], [lo, 100], color=GRAY, lw=1, ls="--", label="perfect calibration")    # diagonal
     ax.set_xlabel("mean predicted confidence (%)")
     ax.set_ylabel("actual accuracy (%)")
     ax.legend(frameon=False)

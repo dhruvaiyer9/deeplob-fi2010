@@ -1,16 +1,9 @@
 # AI attribution: drafted with Claude (Anthropic) as a coding assistant, then reviewed, modified, and tested by Dhruva and Sam
-"""
-app.py, a small Gradio web app that replays the held-out test days through the trained DeepLOB
-
-pick a test day and stock, drag the slider through time, and for each moment the app shows
-    - the order book right now (volume at each of the 10 levels on both sides)
-    - the mid-price over the 100 events the model sees, plus the next k events it is predicting
-    - DeepLOBs probabilities for up / flat / down next to what actually happened
-
-run from the repo root
-    python -m src.app            (local, opens on http://127.0.0.1:7860)
-    python -m src.app --share    (Colab, prints a public gradio.live link)
-"""
+# app, gradio replay of the test days through deeplob
+# pick day + stock, slide through time, shows the book now, mid price (seen + next k), model probs vs actual
+# run from repo root
+#   python -m src.app            local, http://127.0.0.1:7860
+#   python -m src.app --share    colab, prints a public link
 
 import argparse
 import json
@@ -27,34 +20,47 @@ from src import config
 from src.data import _stack_files, make_relative, mid_price
 from src.train import get_device, load_trained
 
-BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#9c9c9c"
-K = 10                                    # the horizon the main model was trained on
+BLUE = "#257de0"
+ORANGE = "#f47230"
+GRAY = "#9c9c9c"
+K = 10                                  # horizon the model was trained on
 K_INDEX = config.HORIZONS.index(K)
 
-# ---- load the test days and the model once when the app starts ----
+# load model + test days once at startup
 DEVICE = get_device()
-MODEL = load_trained("deeplob_rel", DEVICE)            # DeepLOB trained on our relative inputs
-_stats = json.load(open(config.MODELS_DIR / "input_stats.json"))
-VOL_MEAN, VOL_STD = (torch.tensor(_stats[k]) for k in ["vol_mean", "vol_std"])
+MODEL = load_trained("deeplob_rel", DEVICE)        # deeplob on relative inputs
+with open(config.MODELS_DIR / "input_stats.json") as f:
+    stats = json.load(f)
+VOL_MEAN = torch.tensor(stats["vol_mean"])
+VOL_STD = torch.tensor(stats["vol_std"])
 LOB, LABELS, SEG = _stack_files(config.TEST_FILES)
 MID = mid_price(LOB)
 
-# one dropdown entry per stock-day segment, each test file holds 5 stocks back to back
+# 1 dropdown entry per stock-day, each test file has 5 stocks back to back
 SEGMENTS = {}
 for s in np.unique(SEG):
     rows = np.where(SEG == s)[0]
     day = 8 + int(s) // 5
-    SEGMENTS[f"Day {day}, stock {int(s) % 5 + 1}"] = (rows[0], rows[-1])
+    stock = int(s) % 5 + 1
+    SEGMENTS[f"Day {day}, stock {stock}"] = (rows[0], rows[-1])
+
+
+def abs_label(v, pos):
+    # no minus sign on the bid side
+    return f"{abs(v):.2f}"
 
 
 @torch.no_grad()
 def show(segment, position):
     start, stop = SEGMENTS[segment]
-    # the earliest moment we can predict is the 100th row of the segment (full window needed)
-    first, last = start + config.WINDOW - 1, stop - K
+    # need a full window behind t and k events after it
+    first = start + config.WINDOW - 1
+    last = stop - K
     t = int(first + position * (last - first))
 
-    window = make_relative(torch.from_numpy(LOB[t - config.WINDOW + 1: t + 1]), VOL_MEAN, VOL_STD)
+    # predict
+    window = torch.from_numpy(LOB[t - config.WINDOW + 1: t + 1])
+    window = make_relative(window, VOL_MEAN, VOL_STD)
     x = window.view(1, 1, config.WINDOW, -1).to(DEVICE)
     probs = torch.softmax(MODEL(x).float(), dim=1)[0].cpu().numpy()
     truth = int(LABELS[t, K_INDEX])
@@ -62,10 +68,11 @@ def show(segment, position):
 
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), gridspec_kw={"width_ratios": [1, 1.6, 1]})
 
-    # panel 1, the book right now, bids to the left (negative) and asks to the right
+    # panel 1, book now, bids left, asks right
     ax = axes[0]
     levels = np.arange(1, 11)
-    ask_v, bid_v = LOB[t, 1::4], LOB[t, 3::4]
+    ask_v = LOB[t, 1::4]
+    bid_v = LOB[t, 3::4]
     ax.barh(levels, -bid_v, color=BLUE, height=0.7, label="bid volume")
     ax.barh(levels, ask_v, color=ORANGE, height=0.7, label="ask volume")
     ax.axvline(0, color="black", lw=0.8)
@@ -74,10 +81,10 @@ def show(segment, position):
     ax.set_ylabel("level (1 = best price)")
     ax.set_xlabel("volume (normalized), bids left, asks right")
     ax.set_title("order book now")
-    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{abs(v):.2f}"))   # no minus signs on bids
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(abs_label))
     ax.legend(frameon=False, fontsize=8, loc="best")
 
-    # panel 2, mid-price the model saw and the k events after it
+    # panel 2, mid price the model saw + next k events
     ax = axes[1]
     past = np.arange(-config.WINDOW + 1, 1)
     fut = np.arange(0, K + 1)
@@ -89,11 +96,18 @@ def show(segment, position):
     ax.set_title("mid-price")
     ax.legend(frameon=False, fontsize=8)
 
-    # panel 3, the prediction
+    # panel 3, prediction, predicted class in blue
     ax = axes[2]
-    bars = ax.bar(config.CLASS_NAMES, probs * 100, color=[BLUE if i == pred else GRAY for i in range(3)], width=0.6)
-    for b, p in zip(bars, probs):
-        ax.text(b.get_x() + b.get_width() / 2, p * 100 + 2, f"{p:.0%}", ha="center", fontsize=9)
+    colors = []
+    for i in range(3):
+        if i == pred:
+            colors.append(BLUE)
+        else:
+            colors.append(GRAY)
+    bars = ax.bar(config.CLASS_NAMES, probs * 100, color=colors, width=0.6)
+    for i in range(3):
+        b = bars[i]
+        ax.text(b.get_x() + b.get_width() / 2, probs[i] * 100 + 2, f"{probs[i]:.0%}", ha="center", fontsize=9)
     ax.set_ylim(0, 110)
     ax.set_ylabel("probability (%)")
     ax.set_title(f"DeepLOB says {config.CLASS_NAMES[pred]}, actual {config.CLASS_NAMES[truth]}")
@@ -102,7 +116,10 @@ def show(segment, position):
         a.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
 
-    verdict = "correct" if pred == truth else "wrong"
+    if pred == truth:
+        verdict = "correct"
+    else:
+        verdict = "wrong"
     text = (f"**Prediction: {config.CLASS_NAMES[pred]}** ({probs[pred]:.0%} confident), "
             f"**actual: {config.CLASS_NAMES[truth]}**, so the model was **{verdict}** here.")
     return fig, text
@@ -117,14 +134,15 @@ def build_app():
             pos = gr.Slider(0, 1, value=0.5, step=0.001, label="position in the trading day")
         plot = gr.Plot()
         verdict = gr.Markdown()
-        for comp in (seg, pos):
-            comp.change(show, [seg, pos], [plot, verdict])
+        # redraw when either input changes + on load
+        seg.change(show, [seg, pos], [plot, verdict])
+        pos.change(show, [seg, pos], [plot, verdict])
         demo.load(show, [seg, pos], [plot, verdict])
     return demo
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--share", action="store_true", help="make a public link (needed on Colab)")
+    ap.add_argument("--share", action="store_true", help="public link (needed on colab)")
     args = ap.parse_args()
     build_app().launch(share=args.share)
