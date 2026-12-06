@@ -43,7 +43,7 @@ Overall, our DeepLOB reaches 88.0% accuracy and 87.2% weighted F1, above the pap
 | MLP (ours, raw inputs) | 70.79 | 50.12 | 70.79 | 58.69 |
 | MLP (ours, relative inputs) | 82.94 | 84.31 | 82.94 | 80.81 |
 
-Using the paper's raw inputs we are 3.6 accuracy points (3.8 of F1) below the paper. The likely causes is firstly our smaller training budget (40 epochs at batch size of 128 to fit a T4, against the paper's roughly 100 epochs at batch size of 32). The remaining differences are listed under Deviations below. The optimizer choice also mattered and differed from the paper. In a short tuning run the paper's setting (learning rate of 0.01, eps 1) was clearly worse for our training budget and relative input setup. Their settings yeilded 82.1% validation accuracy against 85.2% (lr 0.0001) and 85.1% for default Adam (lr 0.001), `docs/results/tuning.md`, so we didn't use them. 
+Using the paper's raw inputs we are 3.6 accuracy points (3.8 of F1) below the paper. The likely causes is firstly our smaller training budget (40 epochs at batch size of 128 to fit a T4, against the paper's roughly 100 epochs at batch size of 32). The remaining differences are listed under Deviations below. The optimizer choice also mattered and differed from the paper. In a short tuning run the paper's listed setting (lr 0.01, eps 1) was clearly worst, with validation loss 0.497 and 82.1% validation accuracy. Default Adam (lr 0.001) reached 0.398 and 85.1%, and the authors' official code (lr 0.0001) reached 0.401 and 85.2%. Default Adam won with the lowest validation loss, so our main DeepLOB uses lr 0.001 (`docs/results/tuning.md`).
 
 With relative inputs, our DeepLOB beats the paper by 3.5 points of accuracy and 3.8 of F1. The bigger surprise is the baselines. The paper's central claim is that DeepLOB's structure (convolutions, inception module, LSTM) is what allows it to outperform simpler models including its LSTM baseline that reaches 66.3% F1 and its MLP which reaches 48.3%, against 83.4% for DeepLOB. Our LSTM and MLP, trained on relative inputs, reach 87.1% and 80.8% (+20.8 and +32.5 F1 over the paper's versions), and our LSTM matches DeepLOB to within 0.1 points. 
 
@@ -148,8 +148,10 @@ All models are fast enough to score every order book event. For one window at a 
 - Loss on raw logits, the authors' PyTorch notebook applies a softmax before `CrossEntropyLoss` (a double softmax), we removed it.
 - Windows never cross a stock boundary inside a file, and the last k training samples before the validation split are dropped (embargo).
 - Batch 128 and at most 50 epochs with early stopping (patience 8, never before epoch 12) to fit a T4, the paper used batch 32 and about 100 epochs.
-- Raw-input DeepLOB optimizer uses our settings (Adam optimizer, lr 0.0001), not the paper's (lr 0.01, eps 1), which was the slowest in our tuning run.
+- The paper reports Adam with lr 0.01 and eps 1, but the authors' public code (TensorFlow and PyTorch notebooks) uses Adam with lr 0.0001 and default eps. We tested both, plus default Adam.
+- Raw-input DeepLOB uses the authors' official-code optimizer settings (Adam, lr 0.0001), not the paper's (lr 0.01, eps 1). We picked these to stay close to the authors' setup, as we only tuned the optimizer on relative inputs, where the paper's listed setting reached the worst validation loss.
 - Raw-input LSTM and MLP (follow-up experiment) were trained for 15 epochs with Adam at lr 0.001, the same settings as their relative-input versions. The paper trained for about 100 epochs.
+- All models use Adam with weight decay 1e-5 and gradient clipping at 1.0. The learning rate is halved whenever validation loss fails to improve for 3 epochs (ReduceLROnPlateau in src/train.py). The lr values we quote are starting values. This differs from the paper which describes a fixed learning rate with no scheduler, weight decay or clipping.
 
 ### Conclusion
 
