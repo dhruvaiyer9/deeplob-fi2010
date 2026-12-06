@@ -1,5 +1,4 @@
-| config (4 epochs each) | lr | eps | best val loss | val accuracy | val weighted F1 |
-|---|---|---|---|---|---|
-| paper_lr1e-2_eps1 | 0.01 | 1 | 0.4971 | 82.13 | 81.36 |
-| official_lr1e-4 | 0.0001 | 1e-08 | 0.4012 | 85.19 | 84.94 |
-| adam_lr1e-3 | 0.001 | 1e-08 | 0.398 | 85.05 | 84.56 |
+config (4 epochs each),lr,eps,best val loss,val accuracy,val weighted F1
+paper_lr1e-2_eps1,0.01,1.0,0.4970938552580729,82.13211146290142,81.35851824545219
+official_lr1e-4,0.0001,1e-08,0.4011649217154972,85.19203162179701,84.93570740360906
+adam_lr1e-3,0.001,1e-08,0.39804888035397235,85.05044148590981,84.56227739555975
