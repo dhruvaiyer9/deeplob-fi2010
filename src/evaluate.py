@@ -36,11 +36,13 @@ NICE = {
     "deeplob_no_inception_rel": "DeepLOB without inception",
     "deeplob_no_lstm_rel": "DeepLOB without LSTM",
     "deeplob_cnn_only_rel": "CNN only (no inception, no LSTM)",
+    "mlp": "MLP, raw inputs",
+    "lstm": "Plain LSTM, raw inputs",
 }
 LADDER = ["majority", "logistic_rel", "mlp_rel", "lstm_rel", "deeplob_rel"]
 ABLATION = ["deeplob_rel", "deeplob_no_inception_rel", "deeplob_no_lstm_rel", "deeplob_cnn_only_rel"]
-INPUT_PAIRS = [("logistic", "logistic_rel"), ("deeplob", "deeplob_rel")]
-ALL_MODELS = ["majority", "logistic", "deeplob"] + LADDER[1:] + ABLATION[1:]
+INPUT_PAIRS = [("logistic", "logistic_rel"), ("mlp", "mlp_rel"), ("lstm", "lstm_rel"), ("deeplob", "deeplob_rel")]
+ALL_MODELS = ["majority", "logistic", "mlp", "lstm", "deeplob"] + LADDER[1:] + ABLATION[1:]
 BEST = "deeplob_rel"    # used for error analysis, interpretability, app
 
 
@@ -177,7 +179,9 @@ def reproduction_table(preds, y, k=10, rows=None):
     if rows is None:
         rows = [("DeepLOB", "deeplob", "DeepLOB (ours, raw inputs as in the paper)"),
                 ("DeepLOB", "deeplob_rel", "DeepLOB (ours, relative inputs)"),
+                ("LSTM", "lstm", "LSTM (ours, raw inputs)"),
                 ("LSTM", "lstm_rel", "LSTM (ours, relative inputs)"),
+                ("MLP", "mlp", "MLP (ours, raw inputs)"),
                 ("MLP", "mlp_rel", "MLP (ours, relative inputs)")]
     out = {}
     for paper_name, ours, label in rows:
@@ -199,10 +203,7 @@ def input_mode_table(preds, y):
     # same model, raw vs relative inputs = evidence for our preprocessing
     out = {}
     for raw, rel in INPUT_PAIRS:
-        if raw == "deeplob":
-            model = "DeepLOB"
-        else:
-            model = "Logistic regression"
+        model = {"logistic": "Logistic regression", "mlp": "MLP", "lstm": "Plain LSTM", "deeplob": "DeepLOB"}[raw]
         for n, mode in [(raw, "raw"), (rel, "relative")]:
             if n in preds:
                 m = compute_metrics(y, preds[n].argmax(1))
