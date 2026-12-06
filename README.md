@@ -82,7 +82,7 @@ Logistic regression stays the same with both types of inputs, performing similar
 
 ![comparison ladder](docs/figures/comparison_ladder.png)
 
-Each rung increases the capability. However firstly, the current snapshot alone (logistic) adds nothing over always predicting flat (+0.9 macro F1). Next, giving the model the last 100 snapshots (MLP) is the big jump, +41.4 macro F1, so the signal is in the recent history. Respecting time order (LSTM) adds another +10.5. 
+Each rung adds a capability. However firstly, the current snapshot alone (logistic) adds nothing over always predicting flat (+0.9 macro F1). Next, giving the model the last 100 snapshots (MLP) is the big jump, +41.4 macro F1, so the signal is in the recent history. Respecting time order (LSTM) adds another +10.5. 
 
 Finally, DeepLOB's convolutional and inception structure adds +0.04; effectively no improvement at all over the LSTM. On 138,102 test windows this difference amounts to only about 110 more windows classified correctly (87.96% vs 87.88% accuracy), so in practice DeepLOB and the plain LSTM perform the same. Full precision and recall per model are in `docs/results/comparison_ladder.md`.
 
@@ -131,21 +131,14 @@ To see which inputs the model actually uses, we ran permutation importance on 20
 
 ### Speed
 
-| model (T4 GPU) | ms per window (batched) | ms single window |
-|---|---|---|
-| DeepLOB | 0.069 | 9.89 |
-| CNN only | 0.053 | 1.29 |
-| Plain LSTM | 0.003 | 0.31 |
-| MLP | 0.001 | 0.13 |
-
 | model (cuda) | ms per window (batched) | ms single window | windows per second |
 |---|---|---|---|
 | DeepLOB | 0.062 | 10.020 | 16187.393 |
-| MLP (flattened window) | 0.000 | 0.251 | 2313689.268 |
+| MLP (flattened window) | <0.001 | 0.251 | 2313689.268 |
 | Plain LSTM | 0.003 | 0.383 | 390341.294 |
 | CNN only (no inception, no LSTM) | 0.046 | 1.890 | 21923.774 |
 
-All models are fast enough to score every order book event. For one window at a time, as would be done in live use, the plain LSTM takes 0.38 ms against DeepLOB's 10.02 ms, about 26 times faster, at the same accuracy (for relative inputs). This suggests that deploying the plain LSTM over DeepLOB would be advantageous with conditioned inputs.
+All models are fast enough to score every order book event. For one window at a time, as would be done in live use, the plain LSTM takes 0.38 ms against DeepLOB's 10.02 ms, about 26 times faster, at the same accuracy (for relative inputs). This suggests that deploying the plain LSTM over DeepLOB would be advantageous with these inputs.
 
 ### Deviations from the paper
 
@@ -155,6 +148,8 @@ All models are fast enough to score every order book event. For one window at a 
 - Loss on raw logits, the authors' PyTorch notebook applies a softmax before `CrossEntropyLoss` (a double softmax), we removed it.
 - Windows never cross a stock boundary inside a file, and the last k training samples before the validation split are dropped (embargo).
 - Batch 128 and at most 50 epochs with early stopping (patience 8, never before epoch 12) to fit a T4, the paper used batch 32 and about 100 epochs.
+- Raw-input DeepLOB optimizer uses our settings (Adam optimizer, lr 0.0001), not the paper's (lr 0.01, eps 1), which was the slowest in our tuning run.
+- Raw-input LSTM and MLP (follow-up experiment) were trained for 15 epochs with Adam at lr 0.001, the same settings as their relative-input versions. The paper trained for about 100 epochs.
 
 ### Conclusion
 
