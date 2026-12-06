@@ -1,5 +1,6 @@
-model,inception,LSTM,accuracy,f1_weighted,f1_macro
-DeepLOB,yes,yes,87.95817584104503,87.15492662386352,80.46224984094468
-DeepLOB without inception,no,yes,87.93428045937061,87.15623546386621,80.47313283874597
-DeepLOB without LSTM,yes,no,87.88286918364687,87.21976644886331,80.66162055427567
-"CNN only (no inception, no LSTM)",no,no,87.57078101692952,86.98331520132551,80.44847849366055
+| model | inception | LSTM | accuracy | f1_weighted | f1_macro |
+|---|---|---|---|---|---|
+| DeepLOB | yes | yes | 87.96 | 87.15 | 80.46 |
+| DeepLOB without inception | no | yes | 87.93 | 87.16 | 80.47 |
+| DeepLOB without LSTM | yes | no | 87.88 | 87.22 | 80.66 |
+| CNN only (no inception, no LSTM) | no | no | 87.57 | 86.98 | 80.45 |

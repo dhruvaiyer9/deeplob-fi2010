@@ -1,10 +1,11 @@
-shuffled group (baseline macro F1 79.9),drop in weighted F1,drop in macro F1
-all prices,30.281678943695212,46.61994832212631
-level 1 (top of book),29.601133974855053,46.21558955548495
-all bid prices,16.933952648238176,26.143158324218042
-all ask prices,14.662403471111958,22.625188132595774
-levels 2-5,0.36575285539629476,0.5596448185136467
-all bid volumes,0.09553777351345616,0.1840700390911394
-all volumes,0.1787127833114397,0.18314900168677184
-all ask volumes,0.10310391893926862,0.15219901407179748
-levels 6-10 (deep book),0.05049139838611438,0.07864735346998941
+| shuffled group (baseline macro F1 79.9) | drop in weighted F1 | drop in macro F1 |
+|---|---|---|
+| all prices | 30.28 | 46.62 |
+| level 1 (top of book) | 29.60 | 46.22 |
+| all bid prices | 16.93 | 26.14 |
+| all ask prices | 14.66 | 22.63 |
+| levels 2-5 | 0.37 | 0.56 |
+| all bid volumes | 0.10 | 0.18 |
+| all volumes | 0.18 | 0.18 |
+| all ask volumes | 0.10 | 0.15 |
+| levels 6-10 (deep book) | 0.05 | 0.08 |

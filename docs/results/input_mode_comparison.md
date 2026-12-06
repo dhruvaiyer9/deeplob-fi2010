@@ -1,5 +1,6 @@
-"model, inputs",accuracy,f1_weighted,f1_macro
-"Logistic regression, raw",70.81577384831502,58.94171181401361,28.16334521960153
-"Logistic regression, relative",70.81504974584003,59.07991059710721,28.50732318334443
-"DeepLOB, raw",80.89962491491795,79.57207520612975,67.1922578343723
-"DeepLOB, relative",87.95817584104503,87.15492662386352,80.46224984094468
+| model, inputs | accuracy | f1_weighted | f1_macro |
+|---|---|---|---|
+| Logistic regression, raw | 70.82 | 58.94 | 28.16 |
+| Logistic regression, relative | 70.82 | 59.08 | 28.51 |
+| DeepLOB, raw | 80.90 | 79.57 | 67.19 |
+| DeepLOB, relative | 87.96 | 87.15 | 80.46 |

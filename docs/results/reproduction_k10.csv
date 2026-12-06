@@ -1,11 +1,8 @@
-| shuffled group (baseline macro F1 79.9) | drop in weighted F1 | drop in macro F1 |
-|---|---|---|
-| all prices | 30.28 | 46.62 |
-| level 1 (top of book) | 29.60 | 46.22 |
-| all bid prices | 16.93 | 26.14 |
-| all ask prices | 14.66 | 22.63 |
-| levels 2-5 | 0.37 | 0.56 |
-| all bid volumes | 0.10 | 0.18 |
-| all volumes | 0.18 | 0.18 |
-| all ask volumes | 0.10 | 0.15 |
-| levels 6-10 (deep book) | 0.05 | 0.08 |
+"k=10, Setup 2",accuracy,precision,recall,f1
+DeepLOB (paper),84.47,84.0,84.47,83.4
+"DeepLOB (ours, raw inputs as in the paper)",80.89962491491795,79.46781655888125,80.89962491491795,79.57207520612975
+"DeepLOB (ours, relative inputs)",87.95817584104503,88.34458075946,87.95817584104503,87.15492662386352
+LSTM (paper),,60.77,75.92,66.33
+"LSTM (ours, relative inputs)",87.88359328612185,88.28383489954552,87.88359328612185,87.08155055315639
+MLP (paper),,47.81,60.78,48.27
+"MLP (ours, relative inputs)",82.94376620179288,84.31419523946663,82.94376620179288,80.81309987573282

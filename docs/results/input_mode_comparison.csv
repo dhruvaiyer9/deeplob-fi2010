@@ -1,6 +1,5 @@
-| model (cuda) | ms per window (batched) | ms single window | windows per second |
-|---|---|---|---|
-| DeepLOB | 0.069 | 9.893 | 14447.457 |
-| MLP (flattened window) | 0.001 | 0.125 | 1983156.340 |
-| Plain LSTM | 0.003 | 0.306 | 379823.959 |
-| CNN only (no inception, no LSTM) | 0.053 | 1.288 | 18981.743 |
+"model, inputs",accuracy,f1_weighted,f1_macro
+"Logistic regression, raw",70.81577384831502,58.94171181401361,28.16334521960153
+"Logistic regression, relative",70.81504974584003,59.07991059710721,28.50732318334443
+"DeepLOB, raw",80.89962491491795,79.57207520612975,67.1922578343723
+"DeepLOB, relative",87.95817584104503,87.15492662386352,80.46224984094468

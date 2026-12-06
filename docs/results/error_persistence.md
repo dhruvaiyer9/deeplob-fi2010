@@ -1,4 +1,5 @@
-subset,share of test set (%),accuracy,f1_macro
-label same as previous,72.99821870791155,93.24881958497005,81.6681968915228
-label just changed,27.001781292088456,73.65513542504692,73.92552009629458
-all,100.0,87.95817584104503,80.46224984094468
+| subset | share of test set (%) | accuracy | f1_macro |
+|---|---|---|---|
+| label same as previous | 73.00 | 93.25 | 81.67 |
+| label just changed | 27.00 | 73.66 | 73.93 |
+| all | 100.00 | 87.96 | 80.46 |
