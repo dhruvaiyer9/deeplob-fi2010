@@ -24,12 +24,13 @@ We used Claude (Anthropic) as a coding assistant. Every source file and notebook
 - Tuning three optimizer settings (the paper's, the official code's and default Adam) instead of assuming one.
 
 **What we checked, changed and debugged**
-<!-- TODO (Dhruva): write this honestly in your own words, this is graded (3 pts, "substantive account"). Examples of the kind of thing to list, keep only what is true:
-- verified tensor shapes after each DeepLOB block against our own hand calculation
-- checked the segment detection on the raw files (train file is ordered stock by stock across 7 days, test files are day by day)
-- what broke on Colab and how we fixed it
-- anything we changed in the plots, tables, app or training budget after seeing results
--->
+Dhruva:
+- Chose the direction: I wanted a finance project that Sam and I could reason about end to end, and suggested reproducing a published result instead of inventing a new problem, which led us to DeepLOB on FI-2010.
+- Worked through the full design myself before anything was built (data format, labels, windowing, baselines, DeepLOB's layer shapes, training setup) and used Claude to check my reasoning and draft code for the parts we'd settled. I raised the look-ahead question myself, since the labels average the next k prices, and that's where the embargo before the validation split comes from. I'd seen a similar issue with moving-average warm-up rows in an earlier project, and separated the two: warm-up rows are dropped because the past is missing, the embargo is there because future prices would leak across the split.
+- Reviewed every source file and edited the training notebook's comments and code to write it the way I understood it, replacing one-liners like dict unpacking and inline ternaries with plain loops and if/else, while keeping the behaviour the same.
+- Ran the full training pipeline on a Colab T4 (about 3 hours) and set it up so the repo and every per-epoch checkpoint lived on Google Drive, so a disconnect would only cost the current epoch. This paid off when Colab reset the session after the run: I re-ran only the setup and data cells and the raw-input cell picked up its saved checkpoint instead of retraining 40 epochs.
+- Read the optimizer tuning results before committing to the long run. The paper's listed setting (lr 0.01, eps 1) was clearly worst (val loss 0.497), while default Adam and the authors' released settings were close (0.398 vs 0.401), so we kept default Adam for the main model and used the authors' released settings for the raw-input reproduction to stay faithful to their setup. The main DeepLOB's best validation loss came at epoch 14 and early stopping ended it at epoch 22, so the saved model is the epoch 14 weights, not the last ones.
+- Checked the raw-input DeepLOB's training log rather than just its final score. It predicted 'always flat' for its first 4 epochs (val accuracy stuck at 63.4%, the share of flat labels) before it started learning and reached 80.9% test accuracy, so I made sure the write-up describes raw inputs as learning slowly and landing lower, not failing to learn.
 
 Sam:
 - Ran the full evaluation (notebook 02) and checked every table and figure against the notebook's output. The first commit of the results was scrambled: .md files held CSV data, .csv files held tables from different analyses, tuning.csv had been overwritten by the prediction cache, and ablation.csv was empty. I restored the originals and re-extracted the correct files from the notebook's zip output, and checked each one again.
