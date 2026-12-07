@@ -169,7 +169,7 @@ def input_mode_of(name):
 
 def build_model(name):
     # '_rel' only says which inputs, same architecture
-    # deeplob_tune_... (tuning runs) and deeplob_k.. (other horizons) are full deeplob
+    # deeplob_tune_... (tuning runs) are full deeplob
     base = name
     if name.endswith("_rel"):
         base = name[:-len("_rel")]
