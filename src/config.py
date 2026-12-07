@@ -47,19 +47,8 @@ SEGMENT_JUMP = 0.10
 PAPER_RESULTS = {
     10: {
         "DeepLOB": {"accuracy": 84.47, "precision": 84.00, "recall": 84.47, "f1": 83.40},
-        "C(TABL)": {"accuracy": 84.70, "precision": 76.95, "recall": 78.44, "f1": 77.63},
         "LSTM":    {"accuracy": None,  "precision": 60.77, "recall": 75.92, "f1": 66.33},
         "MLP":     {"accuracy": None,  "precision": 47.81, "recall": 60.78, "f1": 48.27},
-    },
-    20: {
-        "DeepLOB": {"accuracy": 74.85, "precision": 74.06, "recall": 74.85, "f1": 72.82},
-        "LSTM":    {"accuracy": None,  "precision": 59.60, "recall": 70.52, "f1": 62.37},
-        "MLP":     {"accuracy": None,  "precision": 51.33, "recall": 65.20, "f1": 51.12},
-    },
-    50: {
-        "DeepLOB": {"accuracy": 80.51, "precision": 80.38, "recall": 80.51, "f1": 80.35},
-        "LSTM":    {"accuracy": None,  "precision": 60.03, "recall": 68.58, "f1": 61.43},
-        "MLP":     {"accuracy": None,  "precision": 55.21, "recall": 67.14, "f1": 55.95},
     },
 }
 

@@ -173,7 +173,7 @@ def build_model(name):
     base = name
     if name.endswith("_rel"):
         base = name[:-len("_rel")]
-    if base.startswith("deeplob_tune") or base.startswith("deeplob_k"):
+    if base.startswith("deeplob_tune"):
         return DeepLOB()
     return MODEL_BUILDERS[base]()
 

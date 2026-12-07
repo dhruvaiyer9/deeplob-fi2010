@@ -24,7 +24,7 @@ We used Claude (Anthropic) as a coding assistant. Every source file and notebook
 - Tuning three optimizer settings (the paper's, the official code's and default Adam) instead of assuming one.
 
 **What we checked, changed and debugged**
-<!-- TODO (both): write this honestly in your own words, this is graded (3 pts, "substantive account"). Examples of the kind of thing to list, keep only what is true:
+<!-- TODO (Dhruva): write this honestly in your own words, this is graded (3 pts, "substantive account"). Examples of the kind of thing to list, keep only what is true:
 - verified tensor shapes after each DeepLOB block against our own hand calculation
 - checked the segment detection on the raw files (train file is ordered stock by stock across 7 days, test files are day by day)
 - what broke on Colab and how we fixed it
@@ -36,5 +36,5 @@ Sam:
 - One of my main changes is that the first round of results raised a question the original plan didn't answer: our plain LSTM matched DeepLOB on relative inputs, while the paper's LSTM was 17 points behind. Since the paper trained every model on raw inputs, I designed a follow-up experiment training the LSTM and MLP on raw inputs with the same settings as their relative-input versions. I added a training cell to notebook 01 and updated src/evaluate.py: new model names, input pairs and reproduction table rows, ordered so each raw result sits next to the paper's number. Then I re-ran the evaluation.
 - Checked the raw-input training logs rather than relying only on test scores. The MLP's validation accuracy stayed at 63.4%, exactly the share of "flat" labels in the validation set, for every epoch, so it never learned. The LSTM only began to improve around epoch 15. This is why the README says the raw MLP never learns, and adds a caveat about the 15-epoch budget.
 - Revised the README's conclusions as the evidence changed with follow ups and reruns.
-- Cross-checked every output quoted in the README against the outputs in the figures files in docs/figures/ and in the result files in docs/results/ for all evaluation runs.
+- Cross-checked every output and number quoted in the README against the outputs in the figures files in docs/figures/ and in the result files in docs/results/ for all evaluation runs.
 - Corrected factual details: (1) The raw-input DeepLOB uses the learning rate from the authors' released code (0.0001), not the published value in paper. (2) Described the relative inputs accurately: prices are measured from the current mid-price in basis points divided by 10, and only volumes are z-scored. (3) Updated the speed numbers to the latest timing run, since GPU timings vary between runs.
