@@ -24,6 +24,7 @@ We used Claude (Anthropic) as a coding assistant. Every source file and notebook
 - Tuning three optimizer settings (the paper's, the official code's and default Adam) instead of assuming one.
 
 **What we checked, changed and debugged**
+
 Dhruva:
 - Chose the direction: I wanted a finance project that Sam and I could reason about end to end, and suggested reproducing a published result instead of inventing a new problem, which led us to DeepLOB on FI-2010.
 - Worked through the full design myself before anything was built (data format, labels, windowing, baselines, DeepLOB's layer shapes, training setup) and used Claude to check my reasoning and draft code for the parts we'd settled. I raised the look-ahead question myself, since the labels average the next k prices, and that's where the embargo before the validation split comes from. I'd seen a similar issue with moving-average warm-up rows in an earlier project, and separated the two: warm-up rows are dropped because the past is missing, the embargo is there because future prices would leak across the split.
