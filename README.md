@@ -20,8 +20,8 @@ Locally, `pip install -r requirements.txt`, `python data/download_fi2010.py`, th
 
 ## Video Links
 
-- Demo (non-technical, 3-5 min), [videos/demo.mp4](videos/demo.mp4) <!-- TODO -->
-- Technical walkthrough (5-10 min), [videos/technical_walkthrough.mp4](videos/technical_walkthrough.mp4) <!-- TODO -->
+- Demo (non-technical, 3-5 min), [videos/project_demo.mp4](videos/demo.mp4)
+- Technical walkthrough (5-10 min), [videos/technical_walkthrough.mp4](videos/technical_walkthrough.mp4)
 
 ## Evaluation
 
