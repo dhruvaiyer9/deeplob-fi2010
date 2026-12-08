@@ -153,8 +153,12 @@ All models are fast enough to score every order book event. For one window at a 
 ### Deviations from the paper
 See [docs/results/deviations.md](docs/results/deviations.md)
 
+### Conclusion
+
+On FI-2010 at horizon k = 10, DeepLOB's advantage depends on the inputs. On the paper's raw inputs, DeepLOB clearly beats a plain LSTM (79.6% vs 67.2% weighted F1), reproducing the gap the paper reports. On relative inputs, where every price is expressed as its distance from the current mid-price, the plain LSTM matches DeepLOB (87.1% vs 87.2%), and removing DeepLOB's inception module or LSTM changes nothing. Our findings suggest that the input representation matters more than the architecture: with the architecture held fixed, switching to relative inputs adds 19.9 points of F1 for the LSTM and 7.6 for DeepLOB, while with the inputs held fixed, switching from the LSTM to DeepLOB adds 12.3 points on raw inputs and only 0.1 on relative inputs. DeepLOB's architecture helps the model cope with badly scaled raw prices, but once the inputs are processed, a much simpler and roughly 26 times faster model does just as well. These results come from one dataset, one horizon and a single training run per model, with the raw-input baselines trained for 15 epochs.
+
 ## Individual Contributions
 
-- Dhruva: data pipeline and the relative-input preprocessing (src/data.py), all model architectures (src/models.py), training loop (src/train.py), ran training, hyperparameter tuning and ablations (notebook 01), first half of the technical walkthrough.
+- Dhruva: data pipeline and the relative-input preprocessing (src/data.py), all model architectures (src/models.py), training loop (src/train.py), ran training, hyperparameter tuning and ablations (notebook 01), and the setup, data and model sections of both videos.
 
 - Sam: Edited and ran evaluation (notebook 02), checked and fixed results files. Demoed web app. Designed and ran the follow-up raw-input LSTM and MLP experiment: updated src/evaluate.py, trained the models in notebook 01 and re-ran the evaluation. Analysed results for all experiments and completed writeup in README, including Evaluation section.
