@@ -10,7 +10,7 @@ Everything runs in Google Colab on a free T4 GPU, no API keys or accounts are ne
 4. The trained weights are already in `models/`, so notebook 02 only evaluates, it finishes in a few minutes and regenerates every table in `docs/results/` and figure in `docs/figures/`.
 5. The last cells start the web app with a public `gradio.live` link.
 
-To retrain everything from scratch, run `notebooks/01_train_models.ipynb` the same way (about 1.5 to 2 hours on a T4). Every run checkpoints each epoch to Drive, so after a disconnect you rerun the setup cell and the interrupted step and it resumes.
+To retrain everything from scratch, run `notebooks/01_train_models.ipynb` the same way (about 3 to 4 hours on a T4). Every run checkpoints each epoch to Drive, so after a disconnect you rerun the setup cell and the interrupted step and it resumes.
 
 ## Option B, local machine
 
