@@ -20,7 +20,7 @@ Locally, `pip install -r requirements.txt`, `python data/download_fi2010.py`, th
 
 ## Video Links
 
-- Demo (non-technical, 3-5 min), [videos/project_demo.mp4](videos/demo.mp4)
+- Demo (non-technical, 3-5 min), [videos/project_demo.mp4](videos/project_demo.mp4)
 - Technical walkthrough (5-10 min), [videos/technical_walkthrough.mp4](videos/technical_walkthrough.mp4)
 
 ## Evaluation
@@ -151,7 +151,7 @@ One caveat to this permutation importance test is that deeper prices are highly 
 All models are fast enough to score every order book event. For one window at a time, as would be done in live use, the plain LSTM takes 0.38 ms against DeepLOB's 10.02 ms, about 26 times faster, at the same accuracy (for relative inputs). This suggests that deploying the plain LSTM over DeepLOB would be advantageous with these inputs.
 
 ### Deviations from the paper
-See docs/results/deviations.md
+See [docs/results/deviations.md](docs/results/deviations.md)
 
 ## Individual Contributions
 
