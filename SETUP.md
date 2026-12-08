@@ -15,8 +15,8 @@ To retrain everything from scratch, run `notebooks/01_train_models.ipynb` the sa
 ## Option B, local machine
 
 ```bash
-git clone <this repo URL>
-cd <repo folder>
+git clone <https://github.com/dhruvaiyer9/deeplob-fi2010/>
+cd <deeplob-fi2010>
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python data/download_fi2010.py                          # downloads + unzips FI-2010 into data/raw
